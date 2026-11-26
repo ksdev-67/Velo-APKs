@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Velo Business</string>
+    <string name="title_activity_main">Velo Business</string>
+    <string name="package_name">ks.dev.velobs.app</string>
+    <string name="custom_url_scheme">ks.dev.velobs.app</string>
+</resources>
