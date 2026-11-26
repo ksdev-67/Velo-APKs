@@ -46,12 +46,22 @@ jobs:
       - name: Check out the repo
         uses: actions/checkout@v4
 
+      - name: Check the repo layout
+        run: |
+          missing=0
+          for f in package.json capacitor.config.json web/index.html web/app.js android/gradlew shared/prepare-web.mjs; do
+            if [ ! -f "$f" ]; then echo "::error::Missing $f at the top level of the repo"; missing=1; fi
+          done
+          if [ "$missing" = 1 ]; then
+            echo "Top level of the repo right now:"; ls -A
+            echo "::error::Upload the files from INSIDE the zip's folder, so package.json, android/, web/ and shared/ sit at the top level of the repo (not inside another folder)."
+            exit 1
+          fi
+
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: package-lock.json
 
       - name: Set up Java 21
         uses: actions/setup-java@v4
@@ -63,7 +73,13 @@ jobs:
         uses: android-actions/setup-android@v3
 
       - name: Install packages
-        run: npm ci
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            echo "::warning::package-lock.json is missing - using npm install instead"
+            npm install
+          fi
 
       - name: Prepare the web app for Android (native Google sign-in, push, share...)
         run: node shared/prepare-web.mjs --app .
