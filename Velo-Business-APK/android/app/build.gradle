@@ -20,6 +20,10 @@ def veloSigning = {
     return null
 }()
 
+// CI passes -PveloVersionCode=<run number> -PveloVersionName=1.0.<run number>
+def veloVersionCodeValue = Integer.parseInt((project.findProperty('veloVersionCode') ?: '1').toString())
+def veloVersionNameValue = (project.findProperty('veloVersionName') ?: '1.0.0').toString()
+
 android {
     namespace = "ks.dev.velobs.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -27,9 +31,8 @@ android {
         applicationId "ks.dev.velobs.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        // CI passes -PveloVersionCode=<run number> -PveloVersionName=1.0.<run number>
-        versionCode (project.findProperty('veloVersionCode') ?: '1').toInteger()
-        versionName (project.findProperty('veloVersionName') ?: '1.0.0')
+        versionCode veloVersionCodeValue
+        versionName veloVersionNameValue
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
