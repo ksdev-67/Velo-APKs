@@ -1,7 +1,7 @@
-name: "Velo Messenger APK (ks.dev.velomsg.app)"
+name: "Velo Business APK (ks.dev.velobs.app)"
 
-# Builds the Android app for Velo Messenger in the cloud and gives you the APK.
-#   * Run it by hand:  Actions tab -> "Velo Messenger APK" -> Run workflow
+# Builds the Android app for Velo Business in the cloud and gives you the APK.
+#   * Run it by hand:  Actions tab -> "Velo Business APK" -> Run workflow
 #   * Or it runs by itself whenever you push to main/master
 # The APK appears (1) as a download under the finished run ("Artifacts") and
 # (2) as a GitHub Release (manual runs) - open the Release on your phone and tap the .apk.
@@ -22,16 +22,16 @@ on:
     branches: [main, master]
 
 concurrency:
-  group: velo-msg-apk-${{ github.ref }}
+  group: velo-bs-apk-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: write   # only used to create the GitHub Release
 
 env:
-  APP_DIR: velo-msg
-  PACKAGE: ks.dev.velomsg.app
-  FILE_PREFIX: Velo-Messenger
+  APP_DIR: velo-bs
+  PACKAGE: ks.dev.velobs.app
+  FILE_PREFIX: Velo-Business
   BUILD_TYPE: ${{ inputs.build_type || 'release' }}
   # The apps do not use location, so OneSignal's optional location module (and its location permission) is left out.
   # Delete this line if you ever want it back.
@@ -99,15 +99,15 @@ jobs:
 
       - name: Add google-services.json (Google sign-in)
         env:
-          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON_VELOMSG || secrets.GOOGLE_SERVICES_JSON }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON_VELOBS || secrets.GOOGLE_SERVICES_JSON }}
         run: node shared/ci-google-services.mjs --app-dir . --package "$PACKAGE"
 
       - name: Use my own signing key (only if the secrets exist)
         env:
-          KS_B64: ${{ secrets.VELOMSG_KEYSTORE_BASE64 }}
-          KS_PASS: ${{ secrets.VELOMSG_KEYSTORE_PASSWORD }}
-          KS_ALIAS: ${{ secrets.VELOMSG_KEY_ALIAS }}
-          KS_KEY_PASS: ${{ secrets.VELOMSG_KEY_PASSWORD }}
+          KS_B64: ${{ secrets.VELOBS_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.VELOBS_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.VELOBS_KEY_ALIAS }}
+          KS_KEY_PASS: ${{ secrets.VELOBS_KEY_PASSWORD }}
         run: |
           if [ -n "$KS_B64" ]; then
             echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/velo-signing.keystore"
@@ -186,7 +186,7 @@ jobs:
       - name: Upload the APK (download it from the run page -> Artifacts)
         uses: actions/upload-artifact@v4
         with:
-          name: Velo-Messenger-apk
+          name: Velo-Business-apk
           path: dist/*.apk
           if-no-files-found: error
           retention-days: 30
@@ -195,9 +195,9 @@ jobs:
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release }}
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: velo-msg-v1.0.${{ github.run_number }}
-          name: "Velo Messenger 1.0.${{ github.run_number }}"
+          tag_name: velo-bs-v1.0.${{ github.run_number }}
+          name: "Velo Business 1.0.${{ github.run_number }}"
           body: |
-            **Velo Messenger** for Android - package `ks.dev.velomsg.app`, build ${{ github.run_number }}.
+            **Velo Business** for Android - package `ks.dev.velobs.app`, build ${{ github.run_number }}.
             Download the `.apk` below, open it on your phone and allow "Install unknown apps" when asked.
           files: dist/*.apk
