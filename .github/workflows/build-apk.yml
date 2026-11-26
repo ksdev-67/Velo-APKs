@@ -81,6 +81,9 @@ jobs:
 
       - name: Set up the Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # Google removed the old 'tools' package, which this action used to request by default.
+          packages: platform-tools
 
       - name: Install packages
         run: |
