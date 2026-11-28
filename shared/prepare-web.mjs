@@ -78,6 +78,9 @@ function replaceAllChecked(text, re, to, label, { min = 1, max = Infinity } = {}
   return text.replace(re, to);
 }
 
+const NATIVE_CSS = "/* VELO ANDROID APP - phone-only layout (written by shared/prepare-web.mjs).\n   The website has a desktop frame (phone-sized card in the middle of a wide page) and sizes the page with a JS-measured\n   --vh unit.  Inside the app there is only the phone screen, so the page simply fills the WebView. */\nhtml, body { width: 100% !important; height: 100% !important; min-height: 0 !important; margin: 0 !important; overflow: hidden !important; }\n.viewport { display: block !important; width: 100% !important; height: 100% !important; padding: 0 !important; }\n.app-shell { display: flex !important; flex-direction: column !important; width: 100% !important; max-width: none !important;\n             height: 100% !important; max-height: none !important; margin: 0 !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }\n.screens { flex: 1 1 auto !important; min-height: 0 !important; position: relative !important; }\n.screen { inset: 0 !important; }\n.bg-decor::before, .bg-decor::after { filter: none !important; }   /* big blurred layers can stop a phone GPU from painting */\n";
+fs.writeFileSync(path.join(wwwDir, 'velo-native.css'), NATIVE_CSS);
+
 // ---------------------------------------------------------------- index.html
 const indexPath = path.join(wwwDir, 'index.html');
 let html = fs.readFileSync(indexPath, 'utf8');
@@ -87,6 +90,8 @@ if (!html.includes('native-bridge.js')) {
 }
 // the OneSignal WEB sdk cannot run in a WebView; the native plugin takes over (see native-bridge.js)
 html = replaceAllChecked(html, /<script[^>]*OneSignalSDK\.page\.js[^>]*><\/script>[ \t]*\r?\n?/gi, '', 'index.html: remove OneSignal web SDK', { min: 0, max: 2 });
+// phone-only layout: fill the WebView, no desktop frame, no --vh measuring (see velo-native.css above)
+html = replaceAllChecked(html, /(<link[^>]*href="style\.css"[^>]*>)/gi, '$1\n<link rel="stylesheet" href="velo-native.css">', 'index.html: add velo-native.css', { min: 1, max: 1 });
 // with viewport-fit=cover the page would draw under the status bar; Capacitor then pads it correctly without it
 html = replaceAllChecked(html, /,\s*viewport-fit=cover/gi, '', 'index.html: drop viewport-fit=cover', { min: 0, max: 2 });
 must(html, /<script[^>]*type="module"[^>]*src="app\.js/i, 'index.html: app.js module script');

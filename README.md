@@ -3,7 +3,8 @@
 Package: `ks.dev.velobs.app` - built into an APK by GitHub Actions (nothing to install on your computer).
 
 ## 1. Build the APK
-1. Put this folder's contents in a **private** GitHub repo (the signing key is inside).
+1. Create a **private** GitHub repo (the signing key is inside). Easiest upload: add the project **.zip file itself** (do not unzip it) to the top level of the repo; the workflow unpacks it. Or upload the unzipped folders (`android`, `web`, `shared`, ...) with their folder structure kept.
+1b. Add the workflow as `.github/workflows/build-apk.yml` (Add file -> Create new file, then paste the contents of `build-apk.yml`).
 2. Actions tab -> **Velo Business APK** -> **Run workflow**. (Pushing to `main`/`master` also builds.)
 3. After ~8-12 min: download the `.apk` from **Releases** (manual runs) or from the run page -> **Artifacts**. Open it on your phone and allow "Install unknown apps".
 
@@ -14,8 +15,8 @@ The app shows the phone's own Google account sheet. Firebase must know the app:
    - SHA-1: `21:48:52:45:FF:8B:12:3E:3E:76:B5:64:03:13:DF:06:1B:38:EA:FE`
    - SHA-256: `9F:81:EE:08:93:00:30:95:A9:68:77:33:2C:DB:D7:7C:0A:68:C8:A6:40:07:99:3B:E9:40:D5:52:83:BD:B5:54`
 3. Authentication -> Sign-in method -> enable **Google**.
-4. Download **google-services.json** (all lowercase) and put it in this repo's root, next to `package.json` (or add its contents as secret `GOOGLE_SERVICES_JSON_VELOBS`).
-5. Run the workflow again.
+4. **`google-services.json` is already included** in this repo (next to `package.json`; it holds the fingerprints above). Only replace it if you change the signing key or the Firebase app.
+5. Run the workflow.
 
 Without that file the app still builds, but Google sign-in says "not set up".
 
@@ -23,7 +24,7 @@ Without that file the app still builds, but Google sign-in says "not set up".
 Same OneSignal app id as the website. In OneSignal -> Settings -> Platforms -> enable **Google Android (FCM)** and finish the FCM setup, otherwise the APK gets no pushes.
 
 ## 4. Permissions
-Internet, network state, camera, microphone, audio settings, Bluetooth, notifications, vibrate, wake lock, photos/videos/audio. Camera, mic and notifications are asked on first launch. No location/contacts (the app has no such feature).
+Internet, network state, camera, microphone, audio settings, Bluetooth, notifications, vibrate, wake lock, photos/videos/audio. Camera, mic and notifications are asked once, right after login. No location/contacts (the app has no such feature).
 
 ## 5. Layout
 ```

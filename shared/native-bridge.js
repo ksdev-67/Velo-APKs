@@ -17,7 +17,8 @@
      4. Share / Save     - navigator.share(), and <a download> for blob:/data:
                            files (photo save, chat backup) via the Android
                            share sheet.
-     5. Back button, system-bar colours, first-launch camera/mic prompt.
+     5. Back button, system-bar colours, camera/mic/notification prompt after login,
+                           on-screen error banner, repaint nudges.
    ========================================================================== */
 (function () {
   'use strict';
@@ -40,6 +41,51 @@
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
   function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  /* A page that stops painting (seen on some phones after a system dialog) is nudged back to life. */
+  function forceRepaint() {
+    try {
+      var b = document.body; if (!b) return;
+      b.style.opacity = '0.999';
+      void b.offsetHeight;
+      requestAnimationFrame(function () { b.style.opacity = ''; });
+      window.dispatchEvent(new Event('resize'));
+    } catch (e) { /* ignore */ }
+  }
+  VELO.forceRepaint = forceRepaint;
+
+  /* Small red banner for uncaught JavaScript errors, so a problem on a phone can be screenshotted and fixed.
+     Turn off with  window.VELO_SHOW_ERRORS = false  (set before app.js loads). */
+  (function errorBanner() {
+    if (window.VELO_SHOW_ERRORS === false) return;
+    var shown = 0, box = null;
+    function show(msg) {
+      if (shown >= 4) return;
+      shown++;
+      try {
+        if (!box) {
+          box = document.createElement('div');
+          box.style.cssText = 'position:fixed;left:8px;right:8px;bottom:8px;z-index:2147483647;background:#7f1d1d;color:#fff;' +
+            'font:12px/1.4 monospace;padding:8px 10px;border-radius:10px;max-height:34vh;overflow:auto;white-space:pre-wrap;' +
+            'word-break:break-word;box-shadow:0 6px 24px rgba(0,0,0,.5)';
+          box.addEventListener('click', function () { if (box) { box.remove(); box = null; } });
+        }
+        box.textContent = 'Velo error (tap to close)\n' + msg;
+        (document.body || document.documentElement).appendChild(box);
+        setTimeout(function () { if (box) { box.remove(); box = null; } }, 15000);
+      } catch (e) { /* ignore */ }
+    }
+    window.addEventListener('error', function (e) {
+      var m = e && e.message;
+      if (!m || /^Script error\.?$/i.test(m) || /ResizeObserver/i.test(m)) return;
+      show(m + (e.filename ? '\n' + String(e.filename).split('/').pop() + ':' + e.lineno + ':' + e.colno : ''));
+    });
+    window.addEventListener('unhandledrejection', function (e) {
+      var r = e && e.reason, m = String((r && (r.message || r.code)) || r || '');
+      if (!m || /network|fetch|Failed to load|timeout|offline|cancel|abort|popup-closed/i.test(m)) return;
+      show('Promise: ' + m);
+    });
+  })();
 
   /* ---------------------------------------------------------------------------
      1) GOOGLE SIGN-IN  (native pop-up)
@@ -312,26 +358,15 @@
   /* ---------------------------------------------------------------------------
      5) SYSTEM BARS, BACK BUTTON, FIRST-LAUNCH PERMISSIONS
      ------------------------------------------------------------------------- */
-  // status/navigation bar icon colour follows the app theme colour (<meta id="metaTheme">)
+  // The area behind the status / navigation bar is always the dark window colour (#050914), whatever the app theme is,
+  // so the bar icons are always light.  (Following the light theme made them dark-on-dark and unreadable.)
   (function syncSystemBars() {
     var SB = plugin('SystemBars');
     if (!SB || !SB.setStyle) return;
-    function lum(hex) {
-      var m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
-      if (!m) return 0;
-      var n = parseInt(m[1], 16);
-      return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
-    }
-    function apply() {
-      var meta = document.getElementById('metaTheme') || document.querySelector('meta[name="theme-color"]');
-      var color = meta && meta.getAttribute('content');
-      try { SB.setStyle({ style: lum(color) > 0.6 ? 'LIGHT' : 'DARK' }); } catch (e) { /* ignore */ }
-    }
-    document.addEventListener('DOMContentLoaded', function () {
-      apply();
-      var meta = document.getElementById('metaTheme') || document.querySelector('meta[name="theme-color"]');
-      if (meta && window.MutationObserver) new MutationObserver(apply).observe(meta, { attributes: true, attributeFilter: ['content'] });
-    });
+    function apply() { try { SB.setStyle({ style: 'DARK' }); } catch (e) { /* ignore */ } }
+    apply();
+    document.addEventListener('DOMContentLoaded', apply);
+    window.addEventListener('load', apply);
   })();
 
   // Android back button: close the top-most thing, else go back a screen, else minimise (never kill the app)
@@ -380,11 +415,11 @@
       if (!handled) { try { AppP.minimizeApp(); } catch (e) { /* ignore */ } }
     });
     // came back from Settings / a permission dialog -> refresh what we show about permissions
-    try { AppP.addListener('resume', function () { VELO.refreshNotificationPermission(); }); } catch (e) { /* ignore */ }
+    try { AppP.addListener('resume', function () { VELO.refreshNotificationPermission(); forceRepaint(); setTimeout(forceRepaint, 400); }); } catch (e) { /* ignore */ }
   })();
 
-  // First launch: ask for camera + microphone (calls, video, voice notes) and notifications up-front,
-  // so the person is not surprised in the middle of a call.  Android shows its own system dialogs.
+  // Camera + microphone (calls, video, voice notes) and notifications are asked ONCE, right after the person
+  // gets past the welcome / login screens, so nobody is surprised in the middle of a call.  Android shows its own dialogs.
   // Turn off with  window.VELO_ASK_PERMISSIONS_ON_START = false  (set before app.js loads).
   VELO.requestAllPermissions = function () {
     var chain = Promise.resolve();
@@ -403,13 +438,23 @@
     return chain.then(function () { return VELO.refreshNotificationPermission(); });
   };
   var PERMS_FLAG = 'velo:nativePermsAsked:v1';
+  function insideApp() { return !!document.querySelector('.screen.active:not(.auth-screen)'); }
   function maybeAskPermissions() {
     if (window.VELO_ASK_PERMISSIONS_ON_START === false || lsGet(PERMS_FLAG)) return;
-    lsSet(PERMS_FLAG, String(Date.now()));
-    setTimeout(function () { VELO.requestAllPermissions().catch(noop); }, 2500);
+    var t = setInterval(function () {
+      if (!insideApp()) return;
+      clearInterval(t);
+      lsSet(PERMS_FLAG, String(Date.now()));
+      setTimeout(function () { VELO.requestAllPermissions().then(function () { forceRepaint(); setTimeout(forceRepaint, 400); }, noop); }, 1500);
+    }, 1000);
   }
   if (document.readyState === 'complete') maybeAskPermissions();
   else window.addEventListener('load', maybeAskPermissions);
+
+  // repaint nudges: when the page comes back to the front, and once after start-up
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { forceRepaint(); setTimeout(forceRepaint, 400); } });
+  window.addEventListener('focus', function () { forceRepaint(); });
+  window.addEventListener('load', function () { setTimeout(forceRepaint, 600); });
 
   log('ready (Android native bridge)');
 })();

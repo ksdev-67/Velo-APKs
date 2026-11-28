@@ -1,6 +1,6 @@
 {
-  "appId": "ks.dev.velomsg.app",
-  "appName": "Velo",
+  "appId": "ks.dev.velobs.app",
+  "appName": "Velo Business",
   "webDir": "www",
   "server": {
     "androidScheme": "http"
@@ -25,9 +25,6 @@
       "launchAutoHide": true,
       "backgroundColor": "#050914",
       "showSpinner": false
-    },
-    "Keyboard": {
-      "resizeOnFullScreen": true
     },
     "LocalNotifications": {
       "smallIcon": "ic_stat_velo",

@@ -46,13 +46,26 @@ jobs:
       - name: Check out the repo
         uses: actions/checkout@v4
 
-      - name: Find the project files (works even if they were uploaded inside a folder)
+      - name: Find the project files (works with the project zip, a nested folder, or a normal upload)
         run: |
-          if [ ! -f package.json ]; then
-            SUB="$(find . -maxdepth 2 -name capacitor.config.json -not -path './.git/*' -not -path '*/node_modules/*' | head -1 | xargs -r dirname)"
-            if [ -n "$SUB" ] && [ "$SUB" != "." ]; then
-              echo "::warning::The project files are inside '$SUB'. Using them from there (tip: move them to the top level of the repo)."
-              (cd "$SUB" && tar cf - --exclude='./.github' .) | tar xf -
+          ok() { [ -f package.json ] && [ -f web/app.js ] && [ -f android/gradlew ] && [ -f shared/prepare-web.mjs ]; }
+          if ok; then
+            echo "Project files are at the top level of the repo."
+          else
+            # 1) a project .zip uploaded into the repo: unpack it
+            for z in ./*.zip; do
+              [ -f "$z" ] || continue
+              echo "Unpacking $z"
+              mkdir -p _unzipped && unzip -q -o "$z" -d _unzipped
+            done
+            # 2) the folder that holds android/gradlew (inside the unpacked zip, or a folder that was uploaded as a whole)
+            SUB="$(find . -maxdepth 4 -path '*/android/gradlew' -not -path './.git/*' -not -path '*/node_modules/*' | head -1)"
+            if [ -n "$SUB" ]; then
+              SUB="$(dirname "$(dirname "$SUB")")"
+              if [ "$SUB" != "." ]; then
+                echo "::warning::The project files are inside '$SUB'. Using them from there (tip: upload the files to the top level of the repo)."
+                (cd "$SUB" && tar cf - --exclude='./.github' .) | tar xf -
+              fi
             fi
           fi
 
@@ -64,7 +77,7 @@ jobs:
           done
           if [ "$missing" = 1 ]; then
             echo "Top level of the repo right now:"; ls -A
-            echo "::error::Upload the files from INSIDE the zip's folder, so package.json, android/, web/ and shared/ sit at the top level of the repo (not inside another folder)."
+            echo "::error::The project files are missing or were uploaded without their folders. Easiest fix: upload the project .zip file itself (do not unzip it) to the top level of the repo, then run again."
             exit 1
           fi
 
