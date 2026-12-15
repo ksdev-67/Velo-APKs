@@ -1,0 +1,16 @@
+{
+  "key": "velobs",
+  "title": "Velo Business",
+  "short": "Business",
+  "id": "ks.dev.velobs.desktop",
+  "exe": "VeloBusiness.exe",
+  "dir": "Velo Business",
+  "regKey": "VeloBusiness",
+  "filePrefix": "Velo-Business",
+  "version": "1.0.0",
+  "publisher": "KS",
+  "site": "https://ksvelobusiness.vercel.app",
+  "terms": "https://ksvelo.vercel.app/terms.html",
+  "privacy": "https://ksvelo.vercel.app/privacy.html",
+  "business": true
+}
