@@ -44,6 +44,11 @@ jobs:
       run:
         shell: bash
     steps:
+      - name: Keep file line endings as they are (Windows would change them and break the patches)
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+
       - name: Check out the repo
         uses: actions/checkout@v4
 
