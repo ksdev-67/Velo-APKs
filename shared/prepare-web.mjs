@@ -121,7 +121,7 @@ html = replaceAllChecked(html, /(<link[^>]*href="style\.css"[^>]*>)/gi, '$1\n<li
 // with viewport-fit=cover the page would draw under the status bar; Capacitor then pads it correctly without it
 html = replaceAllChecked(html, /,\s*viewport-fit=cover/gi, '', 'index.html: drop viewport-fit=cover', { min: 0, max: 2 });
 // ---- v2.0: version label, call screen labels, "Sounds" switch
-const APP_VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(process.env.APP_VERSION || '') ? process.env.APP_VERSION : '4.1.0';   // the build workflow's version (versionName)
+const APP_VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(process.env.APP_VERSION || '') ? process.env.APP_VERSION : '5.0.0';   // the build workflow's version (versionName)
 html = replaceLiteral(html, '<div class="about-ver">Version 1.0</div>', `<div class="about-ver">Version ${APP_VERSION}</div>`, 'index.html: About shows the app version');
 html = replaceLiteral(html, '<div class="pulse-ring"></div><div class="pulse-ring d2"></div>', '<div class="pulse-ring"></div><div class="pulse-ring d2"></div><div class="pulse-ring d3"></div>', 'index.html: third call ripple');
 html = replaceLiteral(html, 'id="callMuteBtn" aria-label="Mute"', 'id="callMuteBtn" aria-label="Mute" data-label="Mute"', 'index.html: call button label (mute)');
