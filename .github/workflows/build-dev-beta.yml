@@ -1,0 +1,134 @@
+name: "Velo Dev Beta APK (ks.dev.ksveloappsdevbeta.app)"
+
+# ONE app that holds both Velo Messenger and Velo Business (their real 4.0.0 files) plus a round infinity button
+# to switch between them and to try updates (also the ones that are only scheduled) before they go live.
+#   * Builds by itself whenever this branch (dev-beta) is pushed, or run it by hand (Actions -> Run workflow).
+#   * The APK appears under the run (Artifacts) and as a GitHub Release.
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Also publish the APK as a GitHub Release"
+        type: boolean
+        default: true
+  push:
+    branches: [dev-beta]
+
+concurrency:
+  group: velo-dev-beta-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write   # only used to create the GitHub Release
+
+env:
+  PACKAGE: ks.dev.ksveloappsdevbeta.app
+  WEB_VERSION: "4.0.0"          # the version of the web files inside the APK (what real 4.0.0 users have)
+  ONESIGNAL_DISABLE_LOCATION: "true"
+
+jobs:
+  build:
+    name: Build APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the branch
+        uses: actions/checkout@v4
+
+      - name: Check the layout
+        run: |
+          for f in package.json capacitor.config.json apps/velomsg/web/app.js apps/velobs/web/app.js android/gradlew shared/prepare-web.mjs keystore/signing.properties dev-www/index.html android/app/src/main/assets/velo-dev/shim.js android/app/src/main/assets/velo-dev/velo-dev.js; do
+            [ -f "$f" ] || { echo "::error::Missing $f"; exit 1; }
+          done
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Prepare both web apps for Android and put them side by side (www/msg and www/bs)
+        env:
+          APP_VERSION: ${{ env.WEB_VERSION }}
+        run: |
+          node shared/prepare-web.mjs --app apps/velomsg
+          node shared/prepare-web.mjs --app apps/velobs
+          rm -rf www && mkdir -p www/msg www/bs
+          cp -a apps/velomsg/www/. www/msg/
+          cp -a apps/velobs/www/. www/bs/
+          cp dev-www/index.html www/index.html
+          ls www www/msg | head -40
+
+      - name: Add google-services.json (Google sign-in)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON_DEVBETA || secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          ln -sfn apps/velobs/web web      # only used to read the Firebase web config when there is no real google-services.json
+          node shared/ci-google-services.mjs --app-dir . --package "$PACKAGE"
+          rm -f web
+
+      - name: Sync Capacitor
+        run: npx cap sync android
+
+      - name: Show the signing fingerprints (add the SHA-1 in Firebase)
+        run: |
+          KS="keystore/$(grep '^storeFile=' keystore/signing.properties | cut -d= -f2-)"
+          SP="$(grep '^storePassword=' keystore/signing.properties | cut -d= -f2-)"
+          AL="$(grep '^keyAlias=' keystore/signing.properties | cut -d= -f2-)"
+          FP="$(keytool -list -v -keystore "$KS" -storepass "$SP" -alias "$AL" 2>/dev/null | grep -E 'SHA1:|SHA256:' | sed 's/^ *//')"
+          echo "$FP"
+          { echo "### Signing fingerprints for \`$PACKAGE\`"; echo '```'; echo "$FP"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build the APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon --stacktrace -PveloVersionCode=$((1000000000 + ${{ github.run_number }}))
+
+      - name: Collect the APK
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/release/app-release.apk "dist/Velo-Dev-Beta-INFINITY-b${{ github.run_number }}.apk"
+          ls -lh dist
+
+      - name: Check the APK (package, version, signature, both apps inside)
+        run: |
+          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          APK="$(ls dist/*.apk | head -1)"
+          "$BT/aapt2" dump badging "$APK" | grep -E "^package:|application-label:|launchable-activity" || true
+          "$BT/apksigner" verify --print-certs "$APK" | grep -E "Signer #1 certificate (DN|SHA-1|SHA-256)" || true
+          echo "-- both apps inside:"
+          unzip -l "$APK" | grep -E "assets/public/(msg|bs)/(index.html|app.js)|assets/velo-dev/" || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Velo-Dev-Beta-apk
+          path: dist/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish a GitHub Release with the APK
+        if: ${{ github.event_name == 'push' || inputs.publish_release }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: velo-devbeta-b${{ github.run_number }}
+          name: "Velo Dev Beta (infinity) - build ${{ github.run_number }}"
+          prerelease: true
+          body: |
+            **Velo Dev Beta** - package `ks.dev.ksveloappsdevbeta.app`, version infinity, build ${{ github.run_number }}.
+            Messenger and Business in one app (their real 4.0.0 files). Use the round infinity button to switch and to try updates.
+          files: |
+            dist/*.apk

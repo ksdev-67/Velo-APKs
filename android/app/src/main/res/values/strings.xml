@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Velo Dev Beta</string>
+    <string name="title_activity_main">Velo Dev Beta</string>
+    <string name="package_name">ks.dev.ksveloappsdevbeta.app</string>
+    <string name="custom_url_scheme">ks.dev.ksveloappsdevbeta.app</string>
+</resources>
